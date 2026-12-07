@@ -78,7 +78,8 @@
     if (!enabled || hiddenHere) { host.style.display = 'none'; target = null; return; }
     const v = pick();
     const active = v && (hovering || Date.now() - lastMove < 4500 || (playing(v) && Date.now() - lastMove < 4500));
-    if (!v || !active) { host.style.display = 'none'; target = v || null; if (v) rafId = setTimeout(update, 400); return; }
+    // nothing to show: no polling, the next mouse move, scroll, play or page change looks again
+    if (!v || !active) { host.style.display = 'none'; target = v || null; return; }
     target = v; attach();
     const r = v.getBoundingClientRect();
     host.style.display = 'block';
@@ -86,12 +87,16 @@
     host.style.transform = `translate(${Math.max(4, Math.min(innerWidth - w - 4, r.right - w - 12))}px, ${Math.max(4, r.top + 12)}px)`;
     rafId = setTimeout(update, 120); // follows the video a few times a second (not every frame: pages like YouTube are busy enough)
   }
-  const bump = () => { lastMove = Date.now(); update(); };
+  // mouse moves and scrolling fire many times a second: measuring the videos on each one makes busy players (YouTube) drop
+  // frames, so look at most once per frame, and not at all while the button is shown (its own loop already follows the video)
+  let framePending = false;
+  const soon = () => { if (framePending) return; framePending = true; requestAnimationFrame(() => { framePending = false; update(); }); };
+  const bump = () => { lastMove = Date.now(); if (host.style.display !== 'block') soon(); };
   document.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; bump(); }, { passive: true, capture: true });
   document.addEventListener('play', () => { lastMove = Date.now(); update(); }, { capture: true });
   document.addEventListener('pause', update, { capture: true });
-  document.addEventListener('scroll', update, { passive: true, capture: true });
-  addEventListener('resize', update);
+  document.addEventListener('scroll', soon, { passive: true, capture: true });
+  addEventListener('resize', soon);
   host.addEventListener('mouseenter', () => { hovering = true; });
   host.addEventListener('mouseleave', () => { hovering = false; lastMove = Date.now(); });
   let moTimer = 0; // busy pages (feeds) change the DOM constantly: look again at most twice a second

@@ -349,6 +349,9 @@ async function sendVideo({ urls, title, tabId, tabUrl }, retried = false) {
 // 2) sniff media (video / audio / HLS) per tab, like a media panel on web players
 chrome.webRequest.onHeadersReceived.addListener(d => {
   if (d.tabId < 0 || d.statusCode >= 400) return;
+  // YouTube streams in many small pieces (each with its own address): they cannot be downloaded one by one and would only
+  // fill this list and redraw the badge for every piece. YouTube videos are sent by their page address instead.
+  if (/(^|\.)googlevideo\.com$/i.test((() => { try { return new URL(d.url).hostname; } catch { return ''; } })())) return;
   const h = n => (d.responseHeaders.find(x => x.name.toLowerCase() === n) || {}).value || '';
   const type = h('content-type').toLowerCase(), len = +h('content-length') || 0;
   const path = (() => { try { return new URL(d.url).pathname.toLowerCase(); } catch { return ''; } })();
@@ -358,7 +361,8 @@ chrome.webRequest.onHeadersReceived.addListener(d => {
   if (!isMedia) return;
   if (!media.has(d.tabId)) media.set(d.tabId, new Map());
   const m = media.get(d.tabId);
-  if (!m.has(d.url)) m.set(d.url, { url: d.url, type: isHls ? 'HLS stream' : type, size: len, at: Date.now() });
+  if (m.has(d.url) || m.size >= 200) return; // already listed, or a page streaming without end: nothing new to show
+  m.set(d.url, { url: d.url, type: isHls ? 'HLS stream' : type, size: len, at: Date.now() });
   chrome.action.setBadgeBackgroundColor({ tabId: d.tabId, color: '#1769e0' });
   chrome.action.setBadgeText({ tabId: d.tabId, text: String(m.size) });
 }, { urls: ['<all_urls>'] }, ['responseHeaders']);

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.2
+* **Smoother playback on YouTube and other busy video sites:** the browser extension no longer lists every piece of a streamed YouTube video (the toolbar badge was redrawn for each one). It measures the page at most once per frame while the mouse moves or the page scrolls, and not at all while its button is shown, and it no longer checks the page in the background when its button is hidden. A tab's list of caught media stops at 200 entries.
+
 ## 1.2.1
 * **Download File Info, Download video and Download complete open in small windows of their own** (Windows), outside the main window, with the same design. Each window takes the dialog's size, moves by its title row and closes when answered; the main window is not brought forward. *Download complete* stays on top without taking the keyboard, and a newer one replaces the one shown.
 * **The app starts by itself from the browser:** a download or video sent while the app is closed starts it in the notification area (no main window), and the request then opens its small window. Closing the browser does not close the app.
